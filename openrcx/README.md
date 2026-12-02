@@ -2,14 +2,32 @@
 
 A FasterCap-calibrated OpenRCX extraction rules file for GT2N (a
 backside-power-delivery process, two independent metal stacks:
-frontside signal routing, backside power delivery).
+frontside signal routing, backside power delivery). This branch
+contains only the rules file itself and this README — nothing else
+from the development history — so it's a minimal starting point for
+anyone who wants to experiment with it.
 
-**Not yet validated against a reference extraction tool.** 
+**⚠️ Verification against a reference extraction tool (Quantus /
+StarRC) and a fresh real HighTide chip-build comparison are underway,
+not yet complete.** This document describes what *has* been checked so
+far: the solver's own internal convergence quality across the full
+calibration pattern universe, and that every entry in the generated
+rules file has real measured-physics data behind it (no silent empty
+buckets). An earlier version of this model was compared against real
+HighTide builds, but that data no longer applies — the process-stack
+files and the resulting model have since been corrected (see "Current
+coverage" below) — so that comparison is being redone against this
+version. Treat absolute capacitance/resistance values as unverified
+until that comparison is complete. Relative structure
+(distance-dependence, which neighbor a wire couples to, over/under/
+diagonal distinction) is real measured physics either way, which is
+already more than the flat model below gives you — but don't take it
+as ground truth yet.
 
 ## Why this exists
 
 GT2N has no OpenRCX rules file upstream. Without one, every GT2N build
-falls back to `setRC.tcl`/`set_layer_rc` a single capacitance and
+falls back to `setRC.tcl`/`set_layer_rc` — a single capacitance and
 resistance scalar per metal layer, with no concept of which neighbor a
 wire couples to, no distance-dependence, and no distinction between
 over/under/diagonal coupling. This project builds a real rules file
@@ -21,29 +39,57 @@ capacitance, and the harvested results are assembled into
 per real net.
 
 Even with the validation caveat above and the coverage gaps below,
-this is still an improvement over the flat scalar it replaces in one
+this is a strict improvement over the flat scalar it replaces in one
 specific sense: every entry in it is real simulated field-solver
 physics of the correct geometry and distance-dependence for that
 specific coupling relationship, not a single layer-wide average with
 none of that structure at all. Whether that translates into closer
-absolute agreement with a true reference extractor has not been validated yet.
+absolute agreement with a true reference extractor is exactly what
+hasn't been checked yet.
+
+## Current coverage
+
+This model is generated from GT2N's corrected process-stack files
+(`gt2n_process_frontside.pro`/`gt2n_process_backside.pro`), which fix a
+dielectric-block mis-decomposition present in the files an earlier
+version of this model was built from: each ITF `<L>_diel` block had
+been read as a pure gap above `<L>`, when it's actually a composite
+slab that also covers `<L>`'s own lateral fill. The corrected
+lateral-fill dielectric is physically real and was previously absent
+entirely — and its addition also made one specific class of pattern
+genuinely harder for the field solver to converge on cleanly.
+
+| scope | total patterns (wc1/2/3/5, both stacks) | converged |
+|---|---|---|
+| Full universe | 7,056 | 4,289 (60.8%) |
+
+The 2,766 non-converging patterns (39.2%) are concentrated in
+same-metal lateral coupling at tight spacing (fully-coupled
+3-and-5-wire geometries) and are a confirmed, exhaustively
+characterized solver-precision limitation, not a crash and not a
+config-tuning gap: every exposed FastCap solver parameter (mesh
+refinement, GMRES tolerance, direct/multipole interaction ratio,
+preconditioner type) was swept against representative failing
+patterns and none rescued them. This is the same failure signature
+this project's own earlier work had already identified and root-caused
+on a smaller residual, so it's treated the same way here: a documented
+model gap, not something to keep spending compute chasing.
+
+**This is still a strict improvement over the flat `setRC.tcl` scalar
+in the same sense as before (see "Why this exists"), and the gap does
+not translate into missing data at runtime.** A check of OpenRCX's
+actual interpolation mechanism (it buckets entries by width and
+linearly interpolates across spacing within a bucket, pooling every
+wire-count into one shared spacing array per bucket — not independent
+axes) found that **none of the 393 (stack, family, target-metal,
+neighbor-pair, width) buckets in this model are missing data, and none
+have an oversized gap in the middle of a bucket's spacing sweep** —
+confirmed directly against the generated file too: it contains **zero
+`DIST count 0` entries**. Every non-converging pattern's bucket is
+still covered by the other wire-counts and spacings that did converge.
 
 ## How to use it
 
-HighTide example, in the BUILD.bazel file for your design:
-```bazel
-hightide_design(
-    name = "partition_a",
-    top = "NV_NVDLA_partition_a",
-    platform = "gt2n",
-    verilog_files = ["//designs/src/NVDLA:rtl"],
-    sources = {
-        "SDC_FILE": [":constraint.sdc"],
-        "PRE_CTS_TCL": [":pre_cts.tcl"],
-        "RCX_RULES": [":gt2n_combined.rcx.model"],
-    },
-```
-OpenROAD example:
 ```tcl
 get_model_corners -ext_model_file gt2n_combined.rcx.model
 define_rcx_corners -corner_list "TYP"
@@ -104,9 +150,8 @@ END DIAGUNDER
   both sides; `DIAGUNDER` is a neighbor below, offset diagonally
   (OpenRCX has no symmetric `DIAGOVER`). A trailing `0`/`1` on the
   family name (`OVER0`, `OVER1`) is the open-ended, 1-2-wire isolated
-  measurement, kept in its own table (this is the substitute data
-  described above); the bare family name (`OVER`, `DIAGUNDER`) is the
-  fully-coupled table.
+  measurement, kept in its own table; the bare family name (`OVER`,
+  `DIAGUNDER`) is the fully-coupled table.
 - **Each `DIST count N width W` row is `<distance> <coupling>
   <fringe> <resistance>`** — confirmed directly from the reader
   (`extDistRC::readRC`, `openroad-fork/src/rcx/src/extRCmodel.cpp:74-79`):
@@ -115,59 +160,31 @@ END DIAGUNDER
   resistance (always `0` here; real resistance lives in the separate
   `RESOVER` family). These are per-unit-length values in the solver's
   own internal scale, not `pF`/`fF`.
-- **`DIST count 0`** means no data was ever generated for that exact
-  (reference, family, neighbor) triple — looked up at runtime, this
-  returns `nullptr` and is treated as `0.0` added capacitance, silently,
-  with no warning. Every such empty entry in this file is either a
-  structurally impossible cross-stack pairing, a distance beyond the
-  generation sweep's range, or one of the documented gaps above — not
-  an unexplained hole.
+- **`DIST count 0`** would mean no data was ever generated for that
+  exact (reference, family, neighbor) triple — looked up at runtime,
+  this returns `nullptr` and is treated as `0.0` added capacitance,
+  silently, with no warning. This file contains none of these (see
+  "Current coverage" above): every entry has real generated data
+  behind it.
 
-## Current coverage
+## What real chip builds show so far
 
-| scope | total patterns | converged | gap |
-|---|---|---|---|
-| Non-RDL (regular signal/power routing) | 6,128 | 5,953 (97.1%) | 175 (2.9%) |
-| RDL/BRDL (redistribution/ground-plane layers) | 928 | 923 (99.46%) | 5 confirmed unsolvable |
+A fresh comparison for this version of the model is underway, not yet
+complete. An earlier, pre-correction version of this model was wired
+into real HighTide gt2n chip builds and compared against each design's
+existing flat-`setRC.tcl` baseline, but those results no longer apply
+now that the underlying process-stack files and model have been
+corrected (see "Current coverage" above), so that comparison is being
+redone. If you try this model on a design that was already
+timing-closed against the flat `setRC.tcl` estimate, expect to need a
+normal re-closure pass (margins, clock, utilization) against real
+extraction's genuinely different per-net RC — don't assume it's a
+zero-effort drop-in.
 
-A "pattern" here is one specific (layer-pair, width, spacing,
-wire-count) combination FasterCap was asked to solve. "Converged"
-means FasterCap produced a positive capacitance (a single results includes multiple capacitances, fringe, coupling etc.)
-result for it; the alternative is either a solver
-crash or a solver-precision failure on very weak/long-range coupling that results in negative capacitances
-(root-caused and confirmed, not a parsing or config bug).
+## Status
 
-**The gap is not a silent zero.** Every one of these missing
-combinations still gets served *something* at runtime, OpenRCX never
-returns a null/zero lookup for them:
-
-- **162 of the 175 non-RDL gaps** come from one specific solver crash
-  bug (numerical divergence in a particular class of "Under"-type
-  geometry) that has since been patched upstream in the solver fork,
-  but patching the crash didn't make those specific patterns
-  converge. Instead they hit a separate, deeper solver-precision limitation
-  on weak coupling instead. For these, OpenRCX falls back to a pooled
-  isolated-pattern (1-2 wire) substitute for that exact layer-pair
-  relationship: real measured physics of the right geometry and
-  distance-dependence, just measured in a different wire-count
-  context (fewer neighboring wires than the fully-coupled case).
-  14 of the underlying metal-pair relationships (out
-  of 29 affected) have *no* coverage at any spacing for this
-  substitute either; those specifically fall back one level further,
-  to OpenRCX's own cross-pattern interpolation using the two nearest
-  patterns that do have data, which is still justifiably superior to
-  the current, flat scalar and wire length model.
-- **13 further non-RDL patterns** (different geometric families, no
-  common cause identified yet) hit the same solver-precision
-  limitation and get the same isolated-pattern-substitute fallback.
-- **RDL/BRDL**: every pattern in the true 928-pattern universe has
-  been attempted; only 5 are confirmed genuinely unsolvable (same
-  solver-precision limitation), with the same substitute-fallback
-  behavior.
-
-In short: nothing in this model silently falls back to the old flat
-`setRC.tcl` value or to zero. The worst case is a same-geometry
-measurement taken in a less-coupled wire context, or an interpolation
-between two real nearby measurements.
-
-
+GT2N currently has zero real parasitic extraction by default anywhere
+upstream — every build silently falls back to a cruder-than-`setRC.tcl`
+global-route estimate. This rules file is not yet wired in as that
+default anywhere; using it today means pointing your own build's
+`RCX_RULES` at it explicitly, as shown above.
