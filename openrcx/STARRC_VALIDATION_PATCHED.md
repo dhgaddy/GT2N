@@ -1,6 +1,10 @@
 # StarRC vs. OpenRCX Validation (patched OpenRCX, 2026-12-06)
 
-> **Status: all 11 designs complete.**
+> **Status: tables complete for all 11 designs. Per-net scatter plots complete
+> for 8 of 11 designs** (`lfsr`, `sha3`, `minimax`, `floonoc`, `partition_a`,
+> `partition_m`, `partition_o`, `partition_p`) -- `gemmini`, `bp_uno`, and
+> `partition_c` (the three largest designs) are still generating and will be
+> added once complete.
 
 This document supersedes `openrcx/STARRC_VALIDATION.md` (branch
 `rcx-rules-preview`) for the **OpenRCX side only**. It compares the same 11
@@ -235,14 +239,19 @@ bp_uno +67.5%) -- seven of nine non-outlier designs now span +48.8% to
 +60.8%, and the two largest designs overall (gemmini, partition_o) land
 squarely inside that same band rather than drifting with size.
 
-Per-net analysis (minimax, gemmini, partition_c) confirms this is driven
-by a real, monotonic, size-correlated effect present in every design
-checked: larger nets show a progressively higher overshoot ratio than
-smaller ones (e.g. gemmini's smallest-capacitance decile overshoots ~7%
-while its largest decile overshoots ~77%). A design's aggregate ratio is a
-capacitance-weighted mean, so it is pulled toward whatever its own largest
-nets do -- designs with a larger or heavier-tailed population of
-high-capacitance nets land higher in the band.
+Per-net analysis, matching nets by name against the complete StarRC
+population of every design in the suite (not a sample), confirms this is
+driven by a real, size-correlated effect present in all 11 designs
+checked: nets in the largest-capacitance decile overshoot StarRC by
+roughly 1.4x-2.2x, while mid-sized nets cluster much closer to 1.0x-1.2x.
+A design's aggregate ratio is a capacitance-weighted mean, so it is pulled
+toward whatever its own largest nets do -- designs with a larger or
+heavier-tailed population of high-capacitance nets land higher in the
+band. The smallest-capacitance decile is also somewhat elevated in several
+designs (not simply the lowest point), so the precise per-decile shape is
+closer to both-tails-elevated-with-a-mid-size-minimum than a strictly
+monotonic small-to-large increase -- but the large-net tail is what
+dominates each design's aggregate, in every design checked.
 
 **`NVDLA partition_c` (+109.4%) is an outlier from the +48-68% band, but
 not from the underlying mechanism**: it shows the same size-correlated
@@ -331,3 +340,67 @@ this round of fixes alone.
   geometry.
 - `partition_m`'s +48-net count discrepancy (31,024 vs. 30,976) is
   unexplained and worth a closer look, though very small in relative terms.
+
+## Per-net scatter plots
+
+One point per matched net, StarRC (x-axis) vs. patched OpenRCX (y-axis),
+log-log scale, dashed y=x reference line. Three metrics per design:
+**capacitance** (total net capacitance, `*D_NET` header value), **effective
+resistance** (true two-port driver-to-receiver resistance via the weighted
+graph Laplacian, not the naive `*RES` segment sum -- see Table 1's
+resistance caveat for why the naive sum isn't a valid cross-tool metric),
+and a **delay proxy** (mean effective resistance x total capacitance, a
+dominant-time-constant estimate -- not the exact Kron-reduced delay used
+in deeper single-net analysis, which doesn't scale to full net
+populations).
+
+`gemmini`, `bp_uno`, and `partition_c` are still generating and will be
+added in a follow-up update.
+
+### lfsr
+
+![lfsr capacitance](figures/lfsr_capacitance.png)
+![lfsr resistance](figures/lfsr_resistance.png)
+![lfsr delay proxy](figures/lfsr_delay.png)
+
+### sha3
+
+![sha3 capacitance](figures/sha3_capacitance.png)
+![sha3 resistance](figures/sha3_resistance.png)
+![sha3 delay proxy](figures/sha3_delay.png)
+
+### minimax
+
+![minimax capacitance](figures/minimax_capacitance.png)
+![minimax resistance](figures/minimax_resistance.png)
+![minimax delay proxy](figures/minimax_delay.png)
+
+### floonoc
+
+![floonoc capacitance](figures/floonoc_capacitance.png)
+![floonoc resistance](figures/floonoc_resistance.png)
+![floonoc delay proxy](figures/floonoc_delay.png)
+
+### NVDLA partition_a
+
+![partition_a capacitance](figures/partition_a_capacitance.png)
+![partition_a resistance](figures/partition_a_resistance.png)
+![partition_a delay proxy](figures/partition_a_delay.png)
+
+### NVDLA partition_m
+
+![partition_m capacitance](figures/partition_m_capacitance.png)
+![partition_m resistance](figures/partition_m_resistance.png)
+![partition_m delay proxy](figures/partition_m_delay.png)
+
+### NVDLA partition_o
+
+![partition_o capacitance](figures/partition_o_capacitance.png)
+![partition_o resistance](figures/partition_o_resistance.png)
+![partition_o delay proxy](figures/partition_o_delay.png)
+
+### NVDLA partition_p
+
+![partition_p capacitance](figures/partition_p_capacitance.png)
+![partition_p resistance](figures/partition_p_resistance.png)
+![partition_p delay proxy](figures/partition_p_delay.png)
