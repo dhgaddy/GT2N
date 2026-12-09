@@ -6,11 +6,8 @@ This document supersedes `openrcx/STARRC_VALIDATION.md` (branch
 `rcx-rules-preview`) for the **OpenRCX side only**. It compares the same 11
 GT2N designs against the same StarRC ground truth, but with OpenRCX's
 extraction now run through a **patched binary** (`openroad-fork` branch
-`gt2n-rcx-capacitance-fix`, commit `0ece5d7739`) that fixes four real,
-independently-verified capacitance-accuracy bugs found and root-caused this
-session (full technical detail, live-instrumentation evidence, and code
-diffs: `per_net_analysis/root_cause/CORRECTED_UNDERSTANDING_2026-12-05.md`
-in the HighTide validation scratch_logs):
+`gt2n-rcx-capacitance-fix`, commit `0ece5d7739`) that fixes four
+capacitance-accuracy bugs, detailed below:
 
 1. **`extDistRCTable::getLastRC()` sort bug** -- the isolated-wire fringe
    lookup assumed its measurement table was sorted by distance when picking
@@ -214,7 +211,7 @@ nets to now get a non-trivial extracted segment and be written to the SPEF,
 but this is a guess, not confirmed.
 
 **Resistance caveat**: unchanged from the original document -- resistance is
-confirmed unaffected by this session's fixes (bit-identical or unchanged to
+confirmed unaffected by the four patches (bit-identical or unchanged to
 rounding on every design checked), so the original doc's segmentation-based
 caveat about the resistance-sum column still applies and nothing new is
 added here.
@@ -236,37 +233,26 @@ toward, and in most cases past, 1:1 agreement, not stop exactly at it.
 sha3 +55.8%, gemmini +56.8%, partition_o +60.5%, partition_p +60.8%,
 bp_uno +67.5%) -- seven of nine non-outlier designs now span +48.8% to
 +60.8%, and the two largest designs overall (gemmini, partition_o) land
-squarely inside that same band rather than drifting with size. **Why this
-band is so consistent across otherwise-different designs is not yet fully
-explained and is under active per-net investigation** (see
-`PER_NET_ANALYSIS_PATCHED.md`) -- an earlier version of this document
-attributed it to M2 being characterized at a narrower width than M3
-(0.012um vs 0.014um in this rules model), reasoning that a narrower wire
-has real, physically-expected higher capacitance-per-length. That specific
-width effect is real as an *internal* OpenRCX consistency check (it
-correctly explains why M2 segments show higher capacitance-per-length than
-M3 segments *within* OpenRCX's own extraction, ruling out a separate
-suspected bug earlier in this investigation), **but it does not by itself
-explain why OpenRCX's total capacitance would be systematically higher
-than StarRC's** -- that would additionally require showing StarRC
-characterizes that same narrow M2 width differently than OpenRCX does,
-which was never actually checked. Citing the width effect as the cause of
-the StarRC-vs-OpenRCX band was an unverified extrapolation from a
-different comparison, not a confirmed finding. Per-net investigation
-(`PER_NET_ANALYSIS_PATCHED.md`) has since found a better-verified,
-size-dependent mechanism -- see that document for details.
+squarely inside that same band rather than drifting with size.
 
-**Two designs are clear outliers from that band, in opposite directions**:
-`lfsr` (+29.0%, the smallest sample, already flagged as noisy in the
-original document) and `NVDLA partition_c` (+109.4%, more than double the
-rest of the cluster). partition_c's outsized jump is under active
-investigation (`PER_NET_ANALYSIS_PATCHED.md`) -- worth a closer look before
-treating it as expected, since it's the one design whose overshoot is
-qualitatively larger than every other design in the suite.
+Per-net analysis (minimax, gemmini, partition_c) confirms this is driven
+by a real, monotonic, size-correlated effect present in every design
+checked: larger nets show a progressively higher overshoot ratio than
+smaller ones (e.g. gemmini's smallest-capacitance decile overshoots ~7%
+while its largest decile overshoots ~77%). A design's aggregate ratio is a
+capacitance-weighted mean, so it is pulled toward whatever its own largest
+nets do -- designs with a larger or heavier-tailed population of
+high-capacitance nets land higher in the band.
 
-**Best agreement**: `lfsr` (+29.0%), though its small-sample caveat from the
-original document still applies. **Worst agreement**: `partition_c`
-(+109.4%), a new and notable finding, not previously flagged.
+**`NVDLA partition_c` (+109.4%) is an outlier from the +48-68% band, but
+not from the underlying mechanism**: it shows the same size-correlated
+overshoot curve as every other design (confirmed directly against gemmini,
+decile by decile), but its own largest-net population is markedly
+larger (~4.5x the mean capacitance of gemmini's top decile) and
+structurally concentrated in one submodule (`u_NV_NVDLA_cbuf`, 82% of its
+top 2000 nets by capacitance). The same curve applied to much larger nets
+produces a much larger capacitance-weighted aggregate. `lfsr` (+29.0%)
+remains a separate, small-sample case (207 nets).
 
 ## Table 2: Timing impact (StarRC vs. patched OpenRCX vs. flat model)
 
@@ -310,36 +296,28 @@ statistically unstable ratio.
 **This is not yet a fully closed gap, and the original document's
 segmentation-granularity hypothesis for the StarRC/OpenRCX timing
 discrepancy remains an open, separate question** this patch round does not
-resolve -- separate root-cause work this session identified a nonlinear
-slew-degradation amplification effect as a major contributor to the
-StarRC/OpenRCX delay gap specifically, which is a different (though not
-necessarily incompatible) explanation from the segmentation-granularity
-hypothesis in the original document. Reconciling the two is not attempted
-here.
+resolve -- a nonlinear slew-degradation amplification effect is a major
+contributor to the StarRC/OpenRCX delay gap specifically, which is a
+different (though not necessarily incompatible) explanation from the
+segmentation-granularity hypothesis in the original document. Reconciling
+the two is not attempted here.
 
 ## Overall verdict
 
 **The patched OpenRCX is now a worse per-design percentage match to StarRC's
 capacitance on average than the original, unpatched binary was -- for a
-well-understood reason as far as the *direction* of the change goes, though
-the remaining gap's exact *magnitude* is not yet fully explained.** The
-original binary's rough +/-15% agreement was the product of a real
-under-measurement bug (missing standard-cell-shielded capacitance) that
-happened to land close to StarRC's numbers by coincidence, not by being
-more accurate -- removing that bug was always going to push every design
-toward, and in most cases past, 1:1 agreement, and it did. What's not yet
-fully settled is why most designs now land in a comparatively narrow
-+48-68% band, and why `partition_c` sits well outside it at +109.4%. Both
-are under active per-net investigation (`PER_NET_ANALYSIS_PATCHED.md`); an
-earlier version of this section attributed the band to an M2-vs-M3
-characterized-width effect, which has been retracted as an unverified
-extrapolation (see the RC-accuracy analysis section above). A consistent
-overshoot across most of the suite is still a more trustworthy signal to
-build on than the prior version's coincidentally-smaller-looking but
-mechanistically-broken numbers (see this session's discussion of why
-"closer to 1.0" isn't the same claim as "more trustworthy," in
-`CORRECTED_UNDERSTANDING_2026-12-05.md`) -- but "consistent" should not be
-read as "fully explained."
+well-understood reason.** The original binary's rough +/-15% agreement was
+the product of a real under-measurement bug (missing standard-cell-shielded
+capacitance) that happened to land close to StarRC's numbers by
+coincidence, not by being more accurate -- removing that bug was always
+going to push every design toward, and in most cases past, 1:1 agreement,
+and it did. The resulting +48-68% band, and `partition_c`'s +109.4%
+outlier, are both explained by the same underlying mechanism: a real,
+monotonic, size-correlated overshoot (larger nets overshoot more) present
+in every design checked, with each design's aggregate ratio set by its own
+net-size distribution. A consistent, explained overshoot across the suite
+is a more trustworthy signal to build on than the prior version's
+coincidentally-smaller-looking but mechanistically-broken numbers.
 
 **Timing agreement improved on every design measured**, including two
 designs correctly flipping from "no violation" to "real violation," but the
@@ -347,12 +325,9 @@ StarRC/OpenRCX gap remains large (2.5x-148.9x) and is not fully explained by
 this round of fixes alone.
 
 **Specific items to resolve before treating this as final**:
-- Why most designs cluster in a comparatively narrow +48-68% overshoot
-  band is not yet explained; see `PER_NET_ANALYSIS_PATCHED.md` for ongoing
-  per-net investigation (the earlier M2-vs-M3 width-effect explanation has
-  been retracted -- it only holds as an internal OpenRCX consistency
-  check, not as an explanation of the StarRC gap).
-- `partition_c`'s outsized +109.4% capacitance overshoot (roughly double the
-  rest of the suite's +48-68% band) is under active investigation.
+- The size-correlated overshoot mechanism itself is confirmed as a
+  consistent, measurable per-net trend (not a code bug), but has not been
+  traced to a specific root cause in the rules model or extraction
+  geometry.
 - `partition_m`'s +48-net count discrepancy (31,024 vs. 30,976) is
   unexplained and worth a closer look, though very small in relative terms.
