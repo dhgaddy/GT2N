@@ -1,10 +1,6 @@
 # StarRC vs. OpenRCX Validation (patched OpenRCX, 2026-12-06)
 
-> **Status: tables complete for all 11 designs. Per-net scatter plots complete
-> for 8 of 11 designs** (`lfsr`, `sha3`, `minimax`, `floonoc`, `partition_a`,
-> `partition_m`, `partition_o`, `partition_p`) -- `gemmini`, `bp_uno`, and
-> `partition_c` (the three largest designs) are still generating and will be
-> added once complete.
+> **Status: all 11 designs complete, including per-net scatter plots.**
 
 This document supersedes `openrcx/STARRC_VALIDATION.md` (branch
 `rcx-rules-preview`) for the **OpenRCX side only**. It compares the same 11
@@ -354,9 +350,6 @@ dominant-time-constant estimate -- not the exact Kron-reduced delay used
 in deeper single-net analysis, which doesn't scale to full net
 populations).
 
-`gemmini`, `bp_uno`, and `partition_c` are still generating and will be
-added in a follow-up update.
-
 ### lfsr
 
 ![lfsr capacitance](figures/lfsr_capacitance.png)
@@ -404,3 +397,21 @@ added in a follow-up update.
 ![partition_p capacitance](figures/partition_p_capacitance.png)
 ![partition_p resistance](figures/partition_p_resistance.png)
 ![partition_p delay proxy](figures/partition_p_delay.png)
+
+### gemmini
+
+![gemmini capacitance](figures/gemmini_capacitance.png)
+![gemmini resistance](figures/gemmini_resistance.png)
+![gemmini delay proxy](figures/gemmini_delay.png)
+
+### bp_uno
+
+![bp_uno capacitance](figures/bp_uno_capacitance.png)
+![bp_uno resistance](figures/bp_uno_resistance.png)
+![bp_uno delay proxy](figures/bp_uno_delay.png)
+
+### NVDLA partition_c
+
+![partition_c capacitance](figures/partition_c_capacitance.png)
+![partition_c resistance](figures/partition_c_resistance.png)
+![partition_c delay proxy](figures/partition_c_delay.png)
