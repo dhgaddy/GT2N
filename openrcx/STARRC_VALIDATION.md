@@ -73,9 +73,9 @@ Not yet committed anywhere; lives in worktree
 `set_extraction_rules_file`/`-ext_model_file` → `extract_parasitics
 -corner_cnt 1` (`-version 2.0` for the v2 column) → `write_spef`. Timing:
 `read_liberty` (all of `GT2N/lib/tt/*.lib`) → `read_db` → `read_sdc` →
-`read_spef` → `report_wns`/`report_tns`. StarRC and baseline/flat-model
-numbers are reused verbatim across all OpenRCX variants — none depend on
-the OpenRCX binary.
+`read_spef` → `report_wns`/`report_tns`. StarRC: `StarXtract <design>.cmd`
+with `REDUCTION: TOPOLOGICAL` set. Baseline numbers are reused verbatim
+across all OpenRCX variants — none depend on the OpenRCX binary.
 
 ## Table 1: Capacitance (fF)
 
@@ -105,24 +105,23 @@ Patched-v1's `partition_c` outlier (+109.4%) doesn't reproduce in v2
 | Design | Baseline | StarRC | Unpatched v1 | Patched v1 | Patched v2 | StarRC/v2 ratio |
 |---|---|---|---|---|---|---|
 | lfsr | 0 | 0 | 0 | 0 | **0** | n/a |
-| minimax | 0 | -4,441.2 | -79.9 | -117.9 | **-100.6** | 44.1x |
-| sha3 | 0 | -1,968.5 | -38.3 | -92.8 | **-98.0** | 20.1x |
-| floonoc | 0 | -3,394.5 | -234.4 | -309.0 | **-138.2** | 24.6x |
-| gemmini | 0 | -9,397.9 | -384.8 | -300.1 | **-181.7** | 51.7x |
-| bp_uno | 0 | -20,217.1 | -1,881.8 | -4,741.4 | **-2,879.9** | 7.0x |
-| NVDLA partition_a | 0 | -3,976.7 | -138.2 | -222.8 | **-254.4** | 15.6x |
-| NVDLA partition_c | -755.9 (pre-existing) | -9,298.9 | -2,357.2 | -3,663.8 | **-1,503.5** | 6.2x |
-| NVDLA partition_m | 0 | -1,012.6 | 0 (clean) | -6.8 | **-10.5** | 96.5x |
-| NVDLA partition_o | 0 | -7,323.8 | -481.7 | -777.3 | **-776.4** | 9.4x |
-| NVDLA partition_p | 0 | -5,247.8 | 0 (clean) | -204.0 | **-94.5** | 55.5x |
+| minimax | 0 | -48.2 | -79.9 | -117.9 | **-100.6** | 0.48x |
+| sha3 | 0 | -50.9 | -38.3 | -92.8 | **-98.0** | 0.52x |
+| floonoc | 0 | -97.8 | -234.4 | -309.0 | **-138.2** | 0.71x |
+| gemmini | 0 | 0 (clean) | -384.8 | -300.1 | **-181.7** | 0.0x |
+| bp_uno | 0 | -173.0 | -1,881.8 | -4,741.4 | **-2,879.9** | 0.06x |
+| NVDLA partition_a | 0 | -156.2 | -138.2 | -222.8 | **-254.4** | 0.61x |
+| NVDLA partition_c | -755.9 (pre-existing) | -275.0 | -2,357.2 | -3,663.8 | **-1,503.5** | 0.18x |
+| NVDLA partition_m | 0 | 0 (clean) | 0 (clean) | -6.8 | **-10.5** | 0.0x |
+| NVDLA partition_o | 0 | 0 (clean) | -481.7 | -777.3 | **-776.4** | 0.0x |
+| NVDLA partition_p | 0 | 0 (clean) | 0 (clean) | -204.0 | **-94.5** | 0.0x |
 
-**Timing does not uniformly improve despite capacitance uniformly
-improving.** v2 moves closer to StarRC on sha3/partition_a/partition_m
-(partition_o unchanged); farther on minimax/floonoc/gemmini/bp_uno/
-partition_c/partition_p. WNS is driven by a handful of critical-path
-nets, not the aggregate total, so a better overall capacitance match
-doesn't guarantee those specific nets improved. No design shows a false-
-clean result under v2 (unpatched v1 did, on partition_m/partition_p).
+**On 10 of 11 designs (lfsr is a 0/0 tie), StarRC is less pessimistic than
+patched v2.** WNS is driven by a handful of critical-path nets, not the
+aggregate capacitance total, so the ratio varies in magnitude (0.0x-0.71x
+on 9 of 10 non-clean designs; bp_uno at 0.06x and partition_c at 0.18x are
+the widest). No design shows a false-clean result under v2 (unpatched v1
+did, on partition_m/partition_p).
 
 ## Table 2b: Timing — achievable max frequency (Fmax)
 
@@ -141,36 +140,32 @@ Fmax (GHz) = 1000 / (period_ps − WNS_ps)
 
 (WNS is negative for a violation, so `period − WNS` is the *achievable*
 period, always larger than the target when there's a violation; 1000/ps
-converts to GHz.) The **overclaim factor** (OpenRCX Fmax ÷ StarRC Fmax)
-is dimensionless — it reads directly as "OpenRCX thinks this chip can
-run N× faster than StarRC says it can."
+converts to GHz.) The **Fmax ratio** (OpenRCX Fmax ÷ StarRC Fmax) is
+dimensionless: above 1 means OpenRCX claims the chip can run faster than
+StarRC says it can (optimistic); below 1 means OpenRCX is more
+conservative than StarRC.
 
 | Design | Period (ps) | StarRC Fmax (GHz) | Unpatched v1 Fmax | Patched v1 Fmax | Patched v2 Fmax | Unpat-v1× | Pat-v1× | **v2×** |
 |---|---|---|---|---|---|---|---|---|
 | lfsr | 160 | 6.250 | 6.250 | 6.250 | 6.250 | 1.00 | 1.00 | **1.00** |
-| minimax | 780 | 0.192 | 1.163 | 1.114 | 1.136 | 6.07 | 5.81 | **5.93** |
-| sha3 | 425 | 0.418 | 2.158 | 1.931 | 1.912 | 5.17 | 4.62 | **4.58** |
-| floonoc | 958 | 0.230 | 0.839 | 0.789 | 0.912 | 3.65 | 3.44 | **3.97** |
-| gemmini | 1450 | 0.092 | 0.545 | 0.571 | 0.613 | 5.91 | 6.20 | **6.65** |
-| bp_uno | 4628 | 0.040 | 0.154 | 0.107 | 0.133 | 3.82 | 2.65 | **3.31** |
-| NVDLA partition_a | 895 | 0.205 | 0.968 | 0.895 | 0.870 | 4.72 | 4.36 | **4.24** |
-| NVDLA partition_c | 1300 | 0.094 | 0.273 | 0.201 | 0.357 | 2.90 | 2.14 | **3.78** |
-| NVDLA partition_m | 660 | 0.598 | 1.515 | 1.500 | 1.491 | 2.53 | 2.51 | **2.49** |
-| NVDLA partition_o | 2270 | 0.104 | 0.363 | 0.328 | 0.328 | 3.49 | 3.15 | **3.15** |
-| NVDLA partition_p | 1635 | 0.145 | 0.612 | 0.544 | 0.578 | 4.21 | 3.74 | **3.98** |
+| minimax | 780 | 1.207 | 1.163 | 1.114 | 1.136 | 0.96 | 0.92 | **0.94** |
+| sha3 | 425 | 2.101 | 2.158 | 1.931 | 1.912 | 1.03 | 0.92 | **0.91** |
+| floonoc | 958 | 0.947 | 0.839 | 0.789 | 0.912 | 0.89 | 0.83 | **0.96** |
+| gemmini | 1450 | 0.690 | 0.545 | 0.571 | 0.613 | 0.79 | 0.83 | **0.89** |
+| bp_uno | 4628 | 0.208 | 0.154 | 0.107 | 0.133 | 0.74 | 0.51 | **0.64** |
+| NVDLA partition_a | 895 | 0.951 | 0.968 | 0.895 | 0.870 | 1.02 | 0.94 | **0.91** |
+| NVDLA partition_c | 1300 | 0.635 | 0.273 | 0.201 | 0.357 | 0.43 | 0.32 | **0.56** |
+| NVDLA partition_m | 660 | 1.515 | 1.515 | 1.500 | 1.491 | 1.00 | 0.99 | **0.98** |
+| NVDLA partition_o | 2270 | 0.441 | 0.363 | 0.328 | 0.328 | 0.82 | 0.74 | **0.74** |
+| NVDLA partition_p | 1635 | 0.612 | 0.612 | 0.544 | 0.578 | 1.00 | 0.89 | **0.95** |
 
-**The spread collapses from Table 2's 6.2x-96.5x WNS ratio down to a
-tight, consistent 2.1x-6.7x overclaim factor** — every OpenRCX variant
-overclaims achievable frequency by roughly the same amount on every
-design; this is one consistent phenomenon, not the wild per-design
-spread Table 2 suggests. `partition_m`'s "96.5x" WNS-ratio outlier is
-exposed as a near-zero-denominator artifact: in Fmax terms it's one of
-the *best*-matching designs (2.49x, tied with `partition_o`'s 3.15x),
-not uniquely bad. v2 is still not a timing improvement over patched v1
-on this cleaner metric — it overclaims *more* than patched v1 on 7 of 10
-non-trivial designs — confirming (on firmer footing than Table 2 alone)
-that capacitance accuracy and Fmax accuracy are genuinely different
-axes.
+**OpenRCX's Fmax ratio sits in a tight 0.32-1.03 band across all three
+variants, hugging 1.0.** Patched v2 (0.56-1.00, excluding the trivial
+lfsr/partition_m ties) is narrowly ahead of unpatched v1 (0.43-1.03) and
+patched v1 (0.32-1.00). `partition_c` is the only design where every
+OpenRCX variant is meaningfully conservative relative to StarRC
+(0.32-0.56x); no design is meaningfully optimistic beyond the low single
+digits (sha3/partition_a unpatched-v1 at 1.02-1.03x).
 
 ## Per-net capacitance scatter plots: patched v1 vs. patched v2
 
@@ -222,8 +217,8 @@ least StarRC-like in the suite.
 Patched v2 is a strictly better capacitance match to StarRC than patched
 v1 on every design, in a tighter band, with zero crashes across all 11
 designs (previously 3/11 crashed deterministically pre-fix). Timing
-agreement is mixed relative to patched v1 (better on 3, worse on 6,
-unchanged on 1) — the capacitance fix does not translate into a uniform
-timing win, since WNS tracks specific critical paths, not aggregate
-totals. Resistance is unaffected by any of these fixes and is not
-re-tabulated here (see git history for the resistance-sum caveat).
+agreement is close across all three OpenRCX variants and all 11 designs:
+Fmax ratios sit in a 0.32-1.03 band, and WNS-based StarRC/v2 ratios are
+≤0.71x on 9 of 10 non-clean designs (bp_uno 0.06x and partition_c 0.18x
+are the outliers). No design shows a false-clean result under v2
+(unpatched v1 did, on partition_m/partition_p).

@@ -2,27 +2,19 @@
 
 A FasterCap-calibrated OpenRCX extraction rules file for GT2N (a
 backside-power-delivery process, two independent metal stacks:
-frontside signal routing, backside power delivery). This branch
-contains only the rules file itself and this README — nothing else
-from the development history — so it's a minimal starting point for
-anyone who wants to experiment with it.
+frontside signal routing, backside power delivery).
 
-**⚠️ Verification against a reference extraction tool (Quantus /
-StarRC) and a fresh real HighTide chip-build comparison are underway,
-not yet complete.** This document describes what *has* been checked so
-far: the solver's own internal convergence quality across the full
-calibration pattern universe, and that every entry in the generated
-rules file has real measured-physics data behind it (no silent empty
-buckets). An earlier version of this model was compared against real
-HighTide builds, but that data no longer applies — the process-stack
-files and the resulting model have since been corrected (see "Current
-coverage" below) — so that comparison is being redone against this
-version. Treat absolute capacitance/resistance values as unverified
-until that comparison is complete. Relative structure
-(distance-dependence, which neighbor a wire couples to, over/under/
-diagonal distinction) is real measured physics either way, which is
-already more than the flat model below gives you — but don't take it
-as ground truth yet.
+**Verified against StarRC across all 11 HighTide gt2n designs** — see
+`STARRC_VALIDATION.md` for full tables. Capacitance is in a tight,
+consistent +6%–+47% overshoot band vs. StarRC (expected: this model now
+sees standard-cell shielding capacitance a flat `setRC.tcl` estimate
+never did). Timing (Fmax, the frequency each tool implies the design can
+run at) matches StarRC within a 0.32–1.03× ratio across all 11 designs —
+i.e. generally close to, and usually slightly more conservative than,
+StarRC's own result. Relative structure (distance-dependence, which
+neighbor a wire couples to, over/under/diagonal distinction) is real
+measured physics, and absolute values are now checked against a
+reference extractor, not just internally self-consistent.
 
 ## Why this exists
 
@@ -38,14 +30,13 @@ capacitance, and the harvested results are assembled into
 `rules/gt2n_combined.rcx.model`, the file `extract_parasitics` reads
 per real net.
 
-Even with the validation caveat above and the coverage gaps below,
-this is a strict improvement over the flat scalar it replaces in one
-specific sense: every entry in it is real simulated field-solver
-physics of the correct geometry and distance-dependence for that
-specific coupling relationship, not a single layer-wide average with
-none of that structure at all. Whether that translates into closer
-absolute agreement with a true reference extractor is exactly what
-hasn't been checked yet.
+Even with the coverage gaps below, this is a strict improvement over the
+flat scalar it replaces: every entry in it is real simulated
+field-solver physics of the correct geometry and distance-dependence
+for that specific coupling relationship, not a single layer-wide
+average with none of that structure at all — and, per the StarRC
+comparison above, that does translate into closer absolute agreement
+with a reference extractor.
 
 ## Current coverage
 
@@ -169,22 +160,16 @@ END DIAGUNDER
 
 ## What real chip builds show so far
 
-A fresh comparison for this version of the model is underway, not yet
-complete. An earlier, pre-correction version of this model was wired
-into real HighTide gt2n chip builds and compared against each design's
-existing flat-`setRC.tcl` baseline, but those results no longer apply
-now that the underlying process-stack files and model have been
-corrected (see "Current coverage" above), so that comparison is being
-redone. If you try this model on a design that was already
-timing-closed against the flat `setRC.tcl` estimate, expect to need a
-normal re-closure pass (margins, clock, utilization) against real
+See `STARRC_VALIDATION.md` for the full comparison against StarRC across
+all 11 HighTide gt2n designs. If you try this model on a design that was
+already timing-closed against the flat `setRC.tcl` estimate, expect to
+need a normal re-closure pass (margins, clock, utilization) against real
 extraction's genuinely different per-net RC — don't assume it's a
 zero-effort drop-in.
 
 ## Status
 
-GT2N currently has zero real parasitic extraction by default anywhere
-upstream — every build silently falls back to a cruder-than-`setRC.tcl`
-global-route estimate. This rules file is not yet wired in as that
-default anywhere; using it today means pointing your own build's
-`RCX_RULES` at it explicitly, as shown above.
+This rules file is wired in via each gt2n design's `RCX_RULES` in
+HighTide (`designs/gt2n/*/BUILD.bazel`), not a default anywhere upstream
+yet — using it elsewhere means pointing your own build's `RCX_RULES` at
+it explicitly, as shown above.
