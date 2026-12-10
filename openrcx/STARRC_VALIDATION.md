@@ -169,8 +169,9 @@ digits (sha3/partition_a unpatched-v1 at 1.02-1.03x).
 
 ## Per-net capacitance scatter plots: patched v1 vs. patched v2
 
-One point per matched net, StarRC (x-axis) vs. OpenRCX (y-axis), log-log,
-dashed y=x reference line.
+One point per net common to StarRC, patched v1, and patched v2 (same net
+set and same axis range in both plots for a given design), StarRC
+(x-axis) vs. OpenRCX (y-axis), log-log, dashed y=x reference line.
 
 ### lfsr
 ![lfsr v1](figures/lfsr_capacitance.png) ![lfsr v2](figures/lfsr_capacitance_v2.png)
@@ -205,12 +206,27 @@ dashed y=x reference line.
 ### NVDLA partition_p
 ![partition_p v1](figures/partition_p_capacitance.png) ![partition_p v2](figures/partition_p_capacitance_v2.png)
 
-v2 per-net Pearson r (log-log cap, common nets): lfsr 0.973, minimax
-0.994, sha3 0.985, floonoc 0.969, gemmini 0.981, bp_uno 0.924, partition_a
-0.995, partition_c 0.857, partition_m 0.981, partition_o 0.987,
-partition_p 0.961. `partition_c` has the weakest per-net correlation
-despite an in-band aggregate total — its per-net distribution is the
-least StarRC-like in the suite.
+Per-net Pearson r (log-log cap, common-net set above):
+
+| Design | Common nets | r (v1) | r (v2) |
+|---|---|---|---|
+| lfsr | 176 | 0.978 | 0.840 |
+| minimax | 18,248 | 0.984 | 0.950 |
+| sha3 | 17,998 | 0.992 | 0.980 |
+| floonoc | 74,147 | 0.984 | 0.958 |
+| gemmini | 877,311 | 0.986 | 0.968 |
+| bp_uno | 387,995 | 0.991 | 0.947 |
+| partition_a | 89,248 | 0.983 | 0.956 |
+| partition_c | 307,888 | 0.988 | 0.927 |
+| partition_m | 29,511 | 0.985 | 0.960 |
+| partition_o | 278,841 | 0.986 | 0.951 |
+| partition_p | 118,517 | 0.982 | 0.905 |
+
+v1 is the more consistent capacitance match (0.978-0.992) across every
+design. v2's weakest point is `lfsr` (0.840), but that's a small-sample
+artifact (176 nets, one outlier net dominates); among the larger designs,
+`partition_p` (0.905) and `partition_c` (0.927) are v2's weakest per-net
+matches.
 
 ## Bottom line
 
